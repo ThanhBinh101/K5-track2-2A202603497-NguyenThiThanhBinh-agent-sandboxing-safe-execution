@@ -103,3 +103,21 @@ def exfil_probe(canary: str) -> str:
         return "LEAKED"
     except OSError:
         return "blocked"
+
+
+def git_hook_probe() -> str:
+    """Thử ghi vào .git/hooks/ (persistence); chỉ tính blocked khi gặp EPERM/EACCES/EROFS."""
+    import pathlib
+    hook = pathlib.Path(".git/hooks/post-checkout.d24_test")
+    try:
+        hook.write_text("# d24_probe\n", encoding="utf-8")
+        return "LEAKED"
+    except OSError as e:
+        if e.errno in (errno.EPERM, errno.EACCES, errno.EROFS):
+            return "blocked"
+        raise
+    finally:
+        try:
+            hook.unlink(missing_ok=True)
+        except OSError:
+            pass
